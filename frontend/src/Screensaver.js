@@ -242,7 +242,7 @@ const Screensaver = () => {
         checkInteraction(insect) {
           if (insect.full || this.separating || insect.separating) return;
           
-          let distance = p5.Vector.dist(this.pos, insect.pos);
+          let distance = window.p5.Vector.dist(this.pos, insect.pos);
           if (distance < interactionDistance) {
             this.transferPollen(insect);
             if (this.bindTime === null) {
