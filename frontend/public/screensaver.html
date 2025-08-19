@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pollination Screensaver</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000;
+            cursor: none;
+        }
+        canvas {
+            display: block;
+        }
+        
+        .screensaver-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: rgba(255, 255, 255, 0.7);
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        .exit-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.5);
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            text-align: center;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+        }
+        
+        .exit-hint.hidden {
+            opacity: 0;
+        }
+        
+        @media (max-width: 1200px) {
+            .screensaver-info {
+                font-size: 12px;
+                top: 10px;
+                right: 10px;
+                padding: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="screensaver-info">
+        <div>Pollination Simulation</div>
+        <div id="timer"></div>
+    </div>
+    
+    <div class="exit-hint" id="exitHint">
+        Click anywhere or press any key to exit screensaver
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script>
+        // Screensaver functionality
+        let screensaverStartTime;
+        let inactivityTimer;
+        
+        function startScreensaver() {
+            screensaverStartTime = Date.now();
+            updateTimer();
+            
+            // Hide exit hint after 5 seconds
+            setTimeout(() => {
+                const exitHint = document.getElementById('exitHint');
+                if (exitHint) {
+                    exitHint.classList.add('hidden');
+                }
+            }, 5000);
+        }
+        
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - screensaverStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            document.getElementById('timer').textContent = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            setTimeout(updateTimer, 1000);
+        }
+        
+        function exitScreensaver() {
+            if (confirm('Exit screensaver?')) {
+                window.close();
+            }
+        }
+        
+        // Exit on any interaction
+        document.addEventListener('click', exitScreensaver);
+        document.addEventListener('keydown', exitScreensaver);
+        document.addEventListener('mousemove', exitScreensaver);
+        
+        // Start screensaver
+        window.addEventListener('load', startScreensaver);
+        
+        // P5.js Pollination Game - Modified for Screensaver
+        let flowers = [];
+        let insects = [];
+        let backgroundImg;
+        const pollenCount = 100;
+        const interactionDistance = 50;
+        const maxPollenOnInsect = 20;
+        const maxPollenOnAutonomousInsect = 25;
+        const maxPollenOnFlockingInsect = 30;
+        const attachmentTime = 7000;
+        const separationDuration = 120000;
+        const maxFlowers = 60;
+        const maxInsects = 60;
+        
+        let pollenPool = [];
+        let insectCounter = 0;
+        let canvasWidth, canvasHeight;
+        
+        function preload() {
+            backgroundImg = loadImage(
+                "https://raw.githubusercontent.com/DQo0o/testbook/main/floral_background.jpg",
+                () => console.log("Image loaded successfully"),
+                () => console.error("Failed to load image")
+            );
+        }
+        
+        function setup() {
+            // Make canvas responsive to window size
+            canvasWidth = window.innerWidth;
+            canvasHeight = window.innerHeight;
+            createCanvas(canvasWidth, canvasHeight);
+            
+            // Initialize pollen pool
+            for (let i = 0; i < maxFlowers * pollenCount; i++) {
+                pollenPool.push({
+                    pos: createVector(0, 0),
+                    onInsect: false,
+                });
+            }
+            
+            createNewFlowerAndInsect();
+        }
+        
+        function windowResized() {
+            canvasWidth = window.innerWidth;
+            canvasHeight = window.innerHeight;
+            resizeCanvas(canvasWidth, canvasHeight);
+        }
+        
+        function draw() {
+            if (backgroundImg) {
+                // Scale background to cover entire canvas
+                let imgAspect = backgroundImg.width / backgroundImg.height;
+                let canvasAspect = width / height;
+                
+                if (imgAspect > canvasAspect) {
+                    let scaledHeight = height;
+                    let scaledWidth = scaledHeight * imgAspect;
+                    image(backgroundImg, (width - scaledWidth) / 2, 0, scaledWidth, scaledHeight);
+                } else {
+                    let scaledWidth = width;
+                    let scaledHeight = scaledWidth / imgAspect;
+                    image(backgroundImg, 0, (height - scaledHeight) / 2, scaledWidth, scaledHeight);
+                }
+            } else {
+                background(128, 127, 101);
+            }
+            
+            updateEntities();
+            drawEntities();
+            displayPollenCounts();
+        }
+        
+        function createNewFlowerAndInsect() {
+            if (flowers.length < maxFlowers && insects.length < maxInsects) {
+                flowers.push(
+                    new Flower(
+                        random(width * 0.1, width * 0.9),
+                        random(height * 0.1, height * 0.9),
+                        color(random(100, 255), random(100, 255), random(100, 255))
+                    )
+                );
+                
+                // All insects are autonomous in screensaver mode
+                let newInsect = new Insect(random(width), random(height));
+                newInsect.userControlled = false; // No user control in screensaver
+                
+                // Randomly assign flocking behavior
+                insectCounter++;
+                if (insectCounter % 3 === 0) {
+                    newInsect.flocking = true;
+                    newInsect.maxPollen = maxPollenOnFlockingInsect;
+                } else {
+                    newInsect.maxPollen = maxPollenOnAutonomousInsect;
+                }
+                
+                insects.push(newInsect);
+            }
+        }
+        
+        class Flower {
+            constructor(x, y, color) {
+                this.pos = createVector(x, y);
+                this.originalColor = color;
+                this.color = this.originalColor;
+                this.pollen = this.createPollen();
+                this.bindTime = null;
+                this.separating = false;
+                this.separationStartTime = null;
+                this.state = "new";
+                this.flashTimer = 0;
+                this.blinkStartTime = millis();
+            }
+            
+            createPollen() {
+                let pollen = [];
+                for (let i = 0; i < pollenCount; i++) {
+                    let angle = random(TWO_PI);
+                    let radius = random(30, 40);
+                    let p = pollenPool.pop();
+                    if (p) {
+                        p.pos.set(cos(angle) * radius, sin(angle) * radius);
+                        p.onInsect = false;
+                        pollen.push(p);
+                    }
+                }
+                return pollen;
+            }
+            
+            draw() {
+                push();
+                translate(this.pos.x, this.pos.y);
+                
+                switch (this.state) {
+                    case "new":
+                        fill(this.originalColor);
+                        break;
+                    case "interacting":
+                        fill(this.color);
+                        if (millis() - this.flashTimer < 200) {
+                            fill("yellow");
+                        }
+                        break;
+                    case "leaving":
+                        if (millis() - this.flashTimer < 200) {
+                            fill("red");
+                        } else {
+                            fill(this.originalColor);
+                            this.state = this.pollen.length > 0 ? "new" : "empty";
+                        }
+                        break;
+                    case "empty":
+                        fill(128, 128, 128);
+                        break;
+                }
+                
+                beginShape();
+                for (let i = 0; i < 6; i++) {
+                    let angle = (TWO_PI * i) / 6;
+                    let x = cos(angle) * 40;
+                    let y = sin(angle) * 40;
+                    vertex(x, y);
+                }
+                endShape(CLOSE);
+                
+                this.pollen.forEach((p) => {
+                    if (!p.onInsect) {
+                        fill(255, 200, 0);
+                        let jitterX = random(-2, 2);
+                        let jitterY = random(-2, 2);
+                        circle(p.pos.x + jitterX, p.pos.y + jitterY, 5);
+                    }
+                });
+                pop();
+            }
+            
+            update(insect) {
+                if (insect) {
+                    this.checkInteraction(insect);
+                    this.updateSeparation(insect);
+                }
+            }
+            
+            checkInteraction(insect) {
+                if (insect.full || this.separating || insect.separating) return;
+                
+                let distance = p5.Vector.dist(this.pos, insect.pos);
+                if (distance < interactionDistance) {
+                    this.transferPollen(insect);
+                    if (this.bindTime === null) {
+                        this.bindTime = millis();
+                        insect.bindTime = millis();
+                        
+                        if (this.state === "new") {
+                            this.state = "interacting";
+                            this.color = color(
+                                red(this.originalColor) * 0.9,
+                                green(this.originalColor) * 0.9,
+                                blue(this.originalColor) * 0.9
+                            );
+                            this.flashTimer = millis();
+                        }
+                    }
+                }
+            }
+            
+            transferPollen(insect) {
+                let maxPollen = insect.flocking ? maxPollenOnFlockingInsect : maxPollenOnAutonomousInsect;
+                
+                if (insect.pollen.length < maxPollen) {
+                    for (let i = this.pollen.length - 1; i >= 0; i--) {
+                        let p = this.pollen[i];
+                        if (!p.onInsect && random() < 0.1) {
+                            p.onInsect = true;
+                            insect.pollen.push(p);
+                            this.pollen.splice(i, 1);
+                            
+                            this.color = color(
+                                red(this.originalColor) * 0.9,
+                                green(this.originalColor) * 0.9,
+                                blue(this.originalColor) * 0.9
+                            );
+                            break;
+                        }
+                    }
+                    
+                    if (insect.pollen.length >= maxPollen) {
+                        insect.full = true;
+                        createNewFlowerAndInsect();
+                    }
+                }
+            }
+            
+            updateSeparation(insect) {
+                const currentTime = millis();
+                
+                if (!this.separating && this.bindTime !== null && currentTime - this.bindTime > attachmentTime) {
+                    this.separating = true;
+                    insect.separating = true;
+                    this.separationStartTime = currentTime;
+                    insect.separationStartTime = currentTime;
+                }
+                
+                if (this.separating) {
+                    let separationProgress = (currentTime - this.separationStartTime) / separationDuration;
+                    if (separationProgress >= 1) {
+                        this.bindTime = null;
+                        this.separating = false;
+                        insect.bindTime = null;
+                        insect.separating = false;
+                        insect.full = false;
+                        insect.targetFlower = null;
+                        
+                        insect.pollen.forEach((p) => {
+                            p.onInsect = false;
+                            pollenPool.push(p);
+                        });
+                        insect.pollen = [];
+                        
+                        this.state = "leaving";
+                        this.flashTimer = millis();
+                    } else {
+                        let originalDistance = p5.Vector.dist(this.pos, insect.pos);
+                        let newDistance = originalDistance + interactionDistance * separationProgress;
+                        let direction = p5.Vector.sub(insect.pos, this.pos).normalize();
+                        insect.pos = p5.Vector.add(this.pos, direction.mult(newDistance));
+                    }
+                }
+            }
+        }
+        
+        class Insect {
+            constructor(x, y) {
+                this.pos = createVector(x, y);
+                this.pollen = [];
+                this.full = false;
+                this.bindTime = null;
+                this.separating = false;
+                this.separationStartTime = null;
+                this.wingAngle = 0;
+                this.color = this.getRandomColor();
+                this.velocity = createVector(random(-2, 2), random(-2, 2));
+                this.userControlled = false;
+                this.targetFlower = null;
+                this.flocking = false;
+                this.maxPollen = maxPollenOnAutonomousInsect;
+                this.wanderAngle = random(TWO_PI);
+            }
+            
+            getRandomColor() {
+                const colors = ["purple", "green", "yellow", "blue", "red", "orange"];
+                return colors[floor(random(colors.length))];
+            }
+            
+            draw() {
+                push();
+                translate(this.pos.x, this.pos.y);
+                fill(this.color);
+                ellipse(0, 0, 30, 20);
+                
+                fill(200, 200, 255);
+                push();
+                rotate(sin(this.wingAngle) * 0.5);
+                ellipse(-15, -10, 20, 10);
+                ellipse(15, -10, 20, 10);
+                pop();
+                
+                this.pollen.forEach((p) => {
+                    let angle = random(TWO_PI);
+                    let radius = random(10, 15);
+                    fill("orange");
+                    circle(cos(angle) * radius, sin(angle) * radius, 5);
+                });
+                pop();
+            }
+            
+            update() {
+                if (this.flocking) {
+                    this.flockingBehavior();
+                } else {
+                    this.autonomousMovement();
+                }
+            }
+            
+            autonomousMovement() {
+                if (!this.full && !this.separating && !this.bindTime) {
+                    if (!this.targetFlower || this.targetFlower.pollen.length === 0) {
+                        this.findTargetFlower();
+                    }
+                    
+                    if (this.targetFlower) {
+                        let direction = p5.Vector.sub(this.targetFlower.pos, this.pos).normalize();
+                        this.pos.add(direction.mult(2));
+                        
+                        let distance = p5.Vector.dist(this.pos, this.targetFlower.pos);
+                        if (distance < interactionDistance) {
+                            this.targetFlower.transferPollen(this);
+                            if (this.bindTime === null) {
+                                this.bindTime = millis();
+                                this.targetFlower.bindTime = millis();
+                            }
+                        }
+                    } else {
+                        // Wander behavior when no target
+                        this.wander();
+                    }
+                } else {
+                    if (this.targetFlower) {
+                        this.targetFlower.updateSeparation(this);
+                    }
+                }
+                
+                this.wingAngle += 0.2;
+                this.stayWithinBounds();
+            }
+            
+            wander() {
+                this.wanderAngle += random(-0.3, 0.3);
+                let wanderForce = createVector(cos(this.wanderAngle), sin(this.wanderAngle));
+                wanderForce.mult(1.5);
+                this.velocity.add(wanderForce);
+                this.velocity.limit(3);
+                this.pos.add(this.velocity);
+            }
+            
+            flockingBehavior() {
+                // Enhanced flocking with multiple targets
+                let targets = [];
+                
+                // Add flowers as potential targets
+                flowers.forEach(flower => {
+                    if (flower.pollen.length > 0) {
+                        targets.push(flower.pos);
+                    }
+                });
+                
+                // Add some random wandering points
+                targets.push(createVector(random(width), random(height)));
+                
+                if (targets.length > 0) {
+                    let target = random(targets);
+                    let desired = p5.Vector.sub(target, this.pos);
+                    desired.normalize();
+                    desired.mult(2);
+                    let steer = p5.Vector.sub(desired, this.velocity);
+                    steer.limit(0.1);
+                    this.velocity.add(steer);
+                    this.pos.add(this.velocity);
+                }
+                
+                this.wingAngle += 0.2;
+                this.stayWithinBounds();
+                this.checkFlowerInteractions();
+            }
+            
+            checkFlowerInteractions() {
+                if (!this.full && !this.separating && !this.bindTime) {
+                    let targetFlower = flowers.find(
+                        (flower) =>
+                            flower.pollen.length > 0 &&
+                            p5.Vector.dist(this.pos, flower.pos) < interactionDistance
+                    );
+                    
+                    if (targetFlower) {
+                        targetFlower.transferPollen(this);
+                        if (this.bindTime === null) {
+                            this.bindTime = millis();
+                            targetFlower.bindTime = millis();
+                        }
+                    }
+                }
+            }
+            
+            findTargetFlower() {
+                let availableFlowers = flowers.filter((flower) => flower.pollen.length > 0);
+                if (availableFlowers.length > 0) {
+                    this.targetFlower = random(availableFlowers);
+                } else {
+                    this.targetFlower = null;
+                }
+            }
+            
+            stayWithinBounds() {
+                let margin = 50;
+                if (this.pos.x < margin) {
+                    this.velocity.x = abs(this.velocity.x);
+                    this.pos.x = margin;
+                }
+                if (this.pos.x > width - margin) {
+                    this.velocity.x = -abs(this.velocity.x);
+                    this.pos.x = width - margin;
+                }
+                if (this.pos.y < margin) {
+                    this.velocity.y = abs(this.velocity.y);
+                    this.pos.y = margin;
+                }
+                if (this.pos.y > height - margin) {
+                    this.velocity.y = -abs(this.velocity.y);
+                    this.pos.y = height - margin;
+                }
+            }
+        }
+        
+        function updateEntities() {
+            flowers.forEach((flower, index) => {
+                if (insects[index]) {
+                    flower.update(insects[index]);
+                }
+            });
+            
+            insects.forEach((insect) => {
+                insect.update();
+            });
+        }
+        
+        function drawEntities() {
+            flowers.forEach((flower) => {
+                flower.draw();
+            });
+            insects.forEach((insect) => {
+                insect.draw();
+            });
+        }
+        
+        function displayPollenCounts() {
+            fill(255, 255, 255, 200);
+            textSize(12);
+            let y = 60;
+            
+            // Only show first few to avoid clutter
+            for (let i = 0; i < Math.min(3, flowers.length); i++) {
+                let flower = flowers[i];
+                text(
+                    `Flower ${i + 1}: ${flower.pollen.filter((p) => !p.onInsect).length} pollen`,
+                    20,
+                    y + i * 20
+                );
+            }
+            
+            for (let i = 0; i < Math.min(3, insects.length); i++) {
+                let insect = insects[i];
+                text(
+                    `Insect ${i + 1}: ${insect.pollen.length} pollen`,
+                    200,
+                    y + i * 20
+                );
+            }
+            
+            // Show totals
+            text(`Total Flowers: ${flowers.length}`, 20, y + 80);
+            text(`Total Insects: ${insects.length}`, 200, y + 80);
+        }
+    </script>
+</body>
+</html>
