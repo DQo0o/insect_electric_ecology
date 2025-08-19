@@ -33,6 +33,32 @@ const Home = () => {
           <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
         </a>
         <p className="mt-5">Building something incredible ~!</p>
+        
+        <div className="mt-8 space-y-4">
+          <div>
+            <a 
+              href="/screensaver" 
+              className="inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition-colors"
+            >
+              🌸 Launch Pollination Screensaver
+            </a>
+          </div>
+          <div>
+            <a 
+              href="/screensaver.html" 
+              target="_blank"
+              className="inline-block bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded transition-colors"
+            >
+              🚀 Open Standalone Screensaver
+            </a>
+          </div>
+        </div>
+        
+        <div className="mt-6 text-sm text-gray-300">
+          <p>Your p5.js pollination game is now available as a screensaver!</p>
+          <p>• React version: Integrated into this app</p>
+          <p>• Standalone version: Self-contained HTML file</p>
+        </div>
       </header>
     </div>
   );
