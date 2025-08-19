@@ -445,7 +445,7 @@ const Screensaver = () => {
             let targetFlower = flowers.find(
               (flower) =>
                 flower.pollen.length > 0 &&
-                p5.Vector.dist(this.pos, flower.pos) < interactionDistance
+                window.p5.Vector.dist(this.pos, flower.pos) < interactionDistance
             );
             
             if (targetFlower) {
