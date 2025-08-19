@@ -72,6 +72,7 @@ function App() {
           <Route path="/" element={<Home />}>
             <Route index element={<Home />} />
           </Route>
+          <Route path="/screensaver" element={<Screensaver />} />
         </Routes>
       </BrowserRouter>
     </div>
