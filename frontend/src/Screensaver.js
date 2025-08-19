@@ -382,10 +382,10 @@ const Screensaver = () => {
             }
             
             if (this.targetFlower) {
-              let direction = p5.Vector.sub(this.targetFlower.pos, this.pos).normalize();
+              let direction = window.p5.Vector.sub(this.targetFlower.pos, this.pos).normalize();
               this.pos.add(direction.mult(2));
               
-              let distance = p5.Vector.dist(this.pos, this.targetFlower.pos);
+              let distance = window.p5.Vector.dist(this.pos, this.targetFlower.pos);
               if (distance < interactionDistance) {
                 this.targetFlower.transferPollen(this);
                 if (this.bindTime === null) {
