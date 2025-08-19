@@ -426,10 +426,10 @@ const Screensaver = () => {
           
           if (targets.length > 0) {
             let target = p.random(targets);
-            let desired = p5.Vector.sub(target, this.pos);
+            let desired = window.p5.Vector.sub(target, this.pos);
             desired.normalize();
             desired.mult(2);
-            let steer = p5.Vector.sub(desired, this.velocity);
+            let steer = window.p5.Vector.sub(desired, this.velocity);
             steer.limit(0.1);
             this.velocity.add(steer);
             this.pos.add(this.velocity);
